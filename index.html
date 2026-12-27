@@ -11,23 +11,16 @@
 <style>html,body{margin:0;background:#000}img{max-width:100%}[hidden]{display:none!important}
 .wrap{padding-top:calc(20px + env(safe-area-inset-top,0px))!important}
 html,body{overscroll-behavior:none}</style>
-<script>
-/* One-time import of the first session logged in the Claude version (27 Oct 2026). */
-(function(){try{if(localStorage.getItem('ankle-rings-seed-1'))return;
-var seed={"2026-10-27":{"checkin":{"at":"2026-10-27T11:05:34.347Z","pain":2,"swell":1,"wound":0},"date":"2026-10-27","morning":{"at":"2026-10-27T10:47:14.748Z","ex":{"k2w":{"done":false,"hold":2,"reps":1},"point":{"done":true,"hold":5,"reps":10},"pumps":{"done":true,"sec":60},"stretch":{"done":true,"hold":30,"reps":3},"towel":{"done":true,"sec":90}},"note":null,"pain":2,"sec":490}}};
-var j=JSON.parse(localStorage.getItem('ankle-rings')||'null')||{logs:{},levels:{}};j.logs=j.logs||{};
-for(var k in seed){var cur=j.logs[k]||{};var m={};for(var a in seed[k])m[a]=seed[k][a];for(var b in cur)m[b]=cur[b];j.logs[k]=m;}
-localStorage.setItem('ankle-rings',JSON.stringify(j));localStorage.setItem('ankle-rings-seed-1','1');}catch(e){}})();
-</script>
 </head><body>
 <title>Ankle Rings</title>
+<meta name="claude:search" content="A daily ankle rehab tracker after surgery. Morning mobility, evening strength and a six-week calf plan run as guided sessions with timers and set logging, and close coloured rings like a fitness app. Includes tendon glides and scar massage, a pain and swelling check-in, a history calendar and charts. Black phone-style layout.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: one narrow column like a phone app; Today / History / Plan tabs; full-screen session player. Deliberately dark-only, like a fitness app. */
 :root{
   --bg:#000; --card:#141416; --card2:#1f1f23; --line:#2b2b30;
   --fg:#f5f5f7; --muted:#8e8e96; --dim:#5c5c64;
-  --am:#ff9f0a; --pm:#8e8cff; --wk:#2fd4c8;
+  --am:#ff9f0a; --pm:#8e8cff; --wk:#2fd4c8; --cf:#ff6bb5;
   --good:#32d74b; --warn:#ffd60a; --bad:#ff453a;
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --r:20px;
@@ -59,7 +52,12 @@ p{margin:0}
 .legend{display:flex;flex-direction:column;gap:10px}
 .legend .k{font-size:13px;font-weight:600;color:var(--muted)}
 .legend .v{font-size:22px;font-weight:700;line-height:1.1}
-.c-am{color:var(--am)}.c-pm{color:var(--pm)}.c-wk{color:var(--wk)}
+.c-am{color:var(--am)}.c-pm{color:var(--pm)}.c-wk{color:var(--wk)}.c-cf{color:var(--cf)}
+.rt.rest .go{background:var(--card2)!important;color:var(--muted)}
+.cell .cdot{position:absolute;bottom:3px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--cf)}
+.stage-box{border-radius:14px;background:var(--card2);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.stage-box.now{outline:2px solid var(--cf)}
+.stage-box ul{margin:0;padding-left:18px;font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
 .streak{display:flex;align-items:baseline;gap:8px}
 .streak b{font-size:28px;font-weight:800}
 
@@ -172,23 +170,58 @@ const LEVELS = {
   band: {name: 'Band work', l: ['Light band', 'Stronger band, or doubled', 'Add a 2 s hold at the end']},
   balance: {name: 'Balance', l: ['Fingertips on the wall', 'No hands, 30 s', 'Eyes closed, or on a folded towel']}
 };
+/* Scar and tendon moves, done twice a day: they open the morning and evening routines. The massage only shows once the scar is marked closed. */
+const GLIDE = {id: 'glide', name: 'Tendon glides', type: 'sets', sets: 2, target: 15, rest: 20, how: 'Sit with the heel resting on the floor. Lift the toes and the foot, then point the foot while curling the toes.', tempo: 'Slow all the way, both directions', feel: 'Something sliding under the scar, never pinching. Up to 3/10 pain; if it is worse the next day, skip this one.'};
+const BIGTOE = {id: 'bigtoe', name: 'Big toe alone', type: 'sets', sets: 2, target: 15, rest: 20, how: 'Lift the big toe, then curl it, without moving the ankle. Watch the toe while you do it.', feel: 'A light pull along the front of the ankle. Up to 3/10 pain; if it is worse the next day, skip this one.'};
+const MASSAGE = {id: 'scarmass', name: 'Scar massage', type: 'timer', dur: 120, how: 'Only if the scar is fully closed, with no scab. Rest two fingers on it and move the skin up and down, then left and right, then in small circles.', feel: 'The skin moving over what is underneath. Up to 3/10 pain; if it is worse the next day, skip this one.'};
+const SCAR_MOVES = [GLIDE, BIGTOE, MASSAGE];
 const ROUTINES = {
-  morning: {name: 'Morning mobility', sub: 'Range of motion', min: 8, color: 'var(--am)', ex: [
+  morning: {name: 'Morning mobility', sub: 'Range of motion', min: 11, color: 'var(--am)', ex: [
+    ...SCAR_MOVES,
     {id: 'pumps', name: 'Ankle pumps', type: 'timer', dur: 60, how: 'Leg raised on a chair or the bed. 20 slow pumps, full up and full down, then trace the alphabet once with your big toe.', feel: 'The joint warming up and the overnight fluid moving.'},
     {id: 'point', name: 'Active point and hold', type: 'holds', reps: 10, hold: 5, rest: 3, how: 'Leg straight. Point your toes as far as you can and squeeze the calf hard.', feel: 'Cramp-like effort in the calf, stretch across the front of the ankle.'},
     {id: 'stretch', name: 'Hand-assisted point stretch', type: 'holds', reps: 3, hold: 30, rest: 10, how: 'Bad leg crossed over the other knee. Hold the forefoot, well away from the scar, and gently push it further into pointing.', feel: 'A mild stretch on the front of the ankle. Never sharp.'},
     {id: 'towel', name: 'Towel scrunch', type: 'timer', dur: 90, how: 'Foot flat on a towel. Pull it toward you with your toes, then push it back.', feel: 'The small muscles under the foot and the big toe working.'},
     {id: 'k2w', name: 'Knee to wall', type: 'holds', reps: 12, hold: 2, rest: 2, how: 'Facing the wall, bad foot in front, heel stays down. Bend the knee to the wall and hold.', feel: 'Stretch in the calf and Achilles.'}
   ]},
-  evening: {name: 'Evening strength', sub: 'Strength, balance, drain', min: 10, color: 'var(--pm)', ex: [
+  evening: {name: 'Evening strength', sub: 'Strength, balance, drain', min: 13, color: 'var(--pm)', ex: [
+    ...SCAR_MOVES,
     {id: 'calf', name: 'Calf raises on the step', type: 'sets', sets: 3, target: 12, rest: 40, level: 'calf', how: 'Balls of the feet on the edge of the step, hand on the wall. Let the heel drop just below the step at the bottom.', tempo: '1 s up · 2 s hold at the top · 3 s down', feel: 'The top of the raise is your weak range. Own it.'},
     {id: 'bandpoint', name: 'Band point', type: 'sets', sets: 2, target: 15, rest: 20, level: 'band', how: 'Sit, leg straight, band around the ball of the foot. Push into pointing against the band.', feel: 'The calf working at full point.'},
     {id: 'eversion', name: 'Band eversion', type: 'sets', sets: 2, target: 15, rest: 20, level: 'band', how: 'Band around the outside of the forefoot, anchored to the other foot. Turn the sole outward. Keep the band off the scar.', feel: 'Outside of the lower leg, behind the ankle bone.'},
     {id: 'balance', name: 'Single-leg balance', type: 'stopwatch', attempts: 3, target: 30, level: 'balance', how: 'Stand on the bad leg next to the wall. Knee slightly bent, toes gripping lightly.', feel: 'The ankle making tiny corrections. That is the training.'},
     {id: 'legsup', name: 'Legs up the wall', type: 'timer', dur: 150, how: 'On your back, legs up the wall. 20 ankle pumps, then slow belly breathing. Check the scar and the skin of the foot while you are there.', feel: 'Heaviness leaving the outer ankle.'}
-  ]}
+  ]},
+  calf: {name: 'Calf plan', sub: '6-week strengthening', min: 25, color: 'var(--cf)', ex: []}
 };
+/* 6-week calf and lower-leg plan: 4 days a week, never two calf days in a row. */
+const CALF_WARM = [
+  {id: 'cwarm', name: 'Warm-up', type: 'timer', dur: 300, how: '5 minutes on the bike, or seated ankle circles and pumps. Only wear a shoe that doesn\'t press or rub on the wound.', feel: 'The ankle loosening up and getting warm.'},
+  {id: 'cwall', name: 'Calf stretch on the wall', type: 'holds', reps: 3, hold: 30, rest: 10, how: 'Hands on the wall, operated leg behind, knee straight, heel down, toes pointing forward. Lean in slowly.', feel: 'A stretch in the upper calf. Never sharp at the ankle.'}
+];
+const CALF_PHASES = [
+  {weeks: '1–2', name: 'Build the base', ex: [
+    {id: 'c1band', name: 'Band point, seated', type: 'sets', sets: 3, target: 15, rest: 30, how: 'Sit with the leg straight, band around the ball of the foot, well away from the wound. Push into pointing, then come back slowly.', tempo: '1 s out · 3 s back', feel: 'The calf working, most of all at full point.'},
+    {id: 'c1seat', name: 'Seated heel raises with weight', type: 'sets', sets: 3, target: 15, rest: 30, how: 'Sit, both feet flat, a weight or a loaded bag on your knees. Lift both heels as high as you can, then lower.', tempo: '1 s up · 1 s hold · 2 s down', feel: 'The deep calf (soleus) working without loading the whole leg.'},
+    {id: 'c1stand', name: 'Heel raises, slow down on the operated leg', type: 'sets', sets: 3, target: 10, rest: 45, how: 'Standing on both feet, hands on the kitchen counter. Go up with more weight on the good leg, then shift onto the operated leg and lower slowly.', tempo: 'Up on 2 · 3 s down on the operated leg', feel: 'The lowering is the training. Control it all the way down.'},
+    {id: 'c1bal', name: 'Balance on the operated leg', type: 'stopwatch', attempts: 3, target: 30, how: 'Stand on the operated leg next to the counter, knee slightly bent, fingertips ready.', feel: 'The ankle making small corrections. That is the training.'}
+  ]},
+  {weeks: '3–4', name: 'More load on the operated leg', ex: [
+    {id: 'c2bias', name: 'Heel raises, 70 % on the operated leg', type: 'sets', sets: 3, target: 12, rest: 45, how: 'Both feet on the floor, hands on the counter. Shift most of your weight onto the operated leg, then rise and lower.', tempo: '1 s up · 1 s hold · 3 s down', feel: 'The operated calf doing most of the work.'},
+    {id: 'c2iso', name: 'Tiptoe hold', type: 'holds', reps: 3, hold: 30, rest: 30, how: 'Rise onto the balls of both feet, holding the counter, and stay as high as you can.', feel: 'Burn in both calves. Keep the operated heel as high as the other one.'},
+    {id: 'c2ecc', name: 'Up on two, down on the operated leg', type: 'sets', sets: 3, target: 8, rest: 60, how: 'Rise on both feet, lift the good foot, then lower slowly on the operated leg alone.', tempo: 'Up on 2 · 3 s down on 1', feel: 'Hard but controlled. No drop at the end.'},
+    {id: 'c2band', name: 'Band point, stronger band', type: 'sets', sets: 3, target: 15, rest: 30, how: 'Same as weeks 1–2 with a stronger band, or the band doubled. Keep it off the wound.', tempo: '1 s out · 3 s back', feel: 'The last few reps are hard.'}
+  ]},
+  {weeks: '5–6', name: 'Single leg', ex: [
+    {id: 'c3single', name: 'Single-leg heel raises', type: 'sets', sets: 3, target: 10, rest: 60, how: 'Operated leg only, holding a support. As many good reps as you can, full height each time. Goal: 10, then 15.', tempo: '1 s up · 2 s down', feel: 'Log what you really managed. Stop when the heel no longer gets as high.'},
+    {id: 'c3step', name: 'Heel raises on a step', type: 'sets', sets: 3, target: 10, rest: 45, how: 'Balls of both feet on the edge of a step, heels in the air, hand on the wall. Let the heels drop below the step, then rise high.', tempo: '2 s up · 3 s down', feel: 'Stretch at the bottom, effort at the top: range in both directions.'},
+    {id: 'c3walk', name: 'Tiptoe walk', type: 'sets', sets: 3, target: 15, unit: 'm', rest: 30, how: 'Walk on the balls of your feet with the heels high, close to a wall or counter. About 15 metres each time.', feel: 'Both calves working at full height.'}
+  ]}
+];
+const CALF_REPLACES = ['calf', 'bandpoint'];
 const PHYSIO_IDS = ['balance', 'legsup'];
+/* Moves that put the operated leg alone on tiptoe. Reminder only: they stay in the list, marked as paused while walking hurts. */
+const SOLO_IDS = ['c1stand', 'c2ecc', 'c3single', 'c3walk'];
 const SWELL = ['None', 'Mild', 'Moderate', 'Marked'];
 const WOUND = ['Closing', 'Same', 'Worse'];
 
@@ -255,6 +288,31 @@ async function connect() {
 /* ---------- derived ---------- */
 const doneM = k => !!(S.logs[k] && S.logs[k].morning);
 const doneE = k => !!(S.logs[k] && S.logs[k].evening);
+const doneC = k => !!(S.logs[k] && S.logs[k].calf);
+const calfOn = () => !!S.levels.calfStart;
+const daysBetween = (a, b) => Math.round((parseKey(b) - parseKey(a)) / DAY);
+const calfWeek = (k = todayKey()) => Math.floor(daysBetween(S.levels.calfStart, k) / 7) + 1;
+const phaseOf = w => w <= 2 ? 0 : w <= 4 ? 1 : 2;
+const calfList = () => [...CALF_WARM, ...CALF_PHASES[phaseOf(calfWeek())].ex];
+const yesterdayKey = () => { const d = new Date(); d.setDate(d.getDate() - 1); return keyOf(d); };
+const calfRest = k => !doneC(k) && doneC(yesterdayKey());
+function calfWeekCount() {
+  const d = new Date(); const dow = (d.getDay() + 6) % 7; let n = 0;
+  for (let i = 0; i <= dow; i++) { const x = new Date(d); x.setDate(d.getDate() - i); n += doneC(keyOf(x)); }
+  return n;
+}
+function lastCalf() { for (const k of sortedKeys()) { const c = S.logs[k].calf; if (c) return {k, c}; } return null; }
+/* Both switches live in settings/levels. Walking pain counts as on, and the scar as not closed, until he says otherwise. */
+const walkHurts = () => S.levels.walkPain !== false;
+const scarClosed = () => S.levels.scarClosed === true;
+const isPaused = x => walkHurts() && (SOLO_IDS.includes(x.id) || (x.id === 'calf' && S.levels.calf >= 2));
+function routineList(r, k) {
+  if (r === 'calf') return calfList();
+  const ex = ROUTINES[r].ex.filter(x => x !== MASSAGE || scarClosed());
+  if (r === 'evening' && isPhysio(k)) return ex.filter(x => PHYSIO_IDS.includes(x.id));
+  if (r === 'evening' && calfOn()) return ex.filter(x => !CALF_REPLACES.includes(x.id));
+  return ex;
+}
 function streak() {
   let n = 0; const d = new Date();
   if (!(doneM(keyOf(d)) && doneE(keyOf(d)))) d.setDate(d.getDate() - 1);
@@ -315,18 +373,40 @@ function playRings() {
 /* ---------- views ---------- */
 const ICON = {
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg>'
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6M5 21h14"/></svg>'
 };
+const PAUSED_LINE = '<br><span style="font-size:13px;color:var(--warn)">Single-leg heel raises paused</span>';
+function calfCard() {
+  const k = todayKey();
+  if (!calfOn()) return `<div class="card" style="background:color-mix(in srgb,var(--cf) 12%,var(--card))">
+    <div class="row"><span class="dot" style="width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--cf)"><span style="width:24px;height:24px;display:block">${ICON.up}</span></span>
+    <div class="grow"><div class="eyebrow" style="color:var(--cf)">New · 6 weeks</div><h3>Calf strengthening plan</h3></div></div>
+    <p class="muted" style="font-size:15px">4 days a week, never two days in a row. Heel raises and band work progress from two legs to the operated leg alone. While it runs, it replaces the calf raises and band point in the evening routine.</p>
+    <button class="btn pri" data-act="calfStart" id="calfStart">Start the plan today</button></div>`;
+  const L = S.logs[k]; const w = calfWeek(); const ph = CALF_PHASES[phaseOf(w)];
+  const done = doneC(k), rest = calfRest(k), cw = calfWeekCount();
+  const meta = done ? 'Done at ' + new Date(L.calf.at).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})
+    : rest ? 'Rest day: you trained the calf yesterday'
+    : `${w > 6 ? 'Plan done · keep weeks 5–6' : 'Week ' + w + ' of 6 · ' + ph.name} · ${calfList().length} moves`;
+  const lc = lastCalf();
+  const warn = lc && lc.c.pain > 3 && daysBetween(lc.k, k) <= 3 ? `<div class="alert">Last calf session: pain ${lc.c.pain}/10. If it was still there the next morning, go back a stage in the Plan tab.</div>` : '';
+  return `<button class="rt ${done ? 'done' : ''} ${rest ? 'rest' : ''}" data-act="start" data-r="calf" id="start-calf">
+    <span class="dot" style="background:var(--cf)">${ICON.up}</span>
+    <span class="grow"><h3>Calf plan</h3><span class="muted" style="font-size:15px">${meta}</span><br><span class="muted" style="font-size:13px">This week ${cw}/4 sessions</span>${!done && calfList().some(isPaused) ? PAUSED_LINE : ''}</span>
+    <span class="go" style="background:var(--cf)">${done ? 'Done' : rest ? 'Rest' : 'Start'}</span></button>${warn}`;
+}
 function routineCard(r) {
   const R = ROUTINES[r]; const k = todayKey(); const L = S.logs[k];
   const done = r === 'morning' ? doneM(k) : doneE(k);
   const short = r === 'evening' && isPhysio(k);
-  const n = short ? PHYSIO_IDS.length : R.ex.length;
-  const min = short ? 4 : R.min;
+  const n = routineList(r, k).length;
+  const min = short ? 4 : (r === 'evening' && calfOn() ? 9 : R.min) + (scarClosed() ? 2 : 0);
+  const paused = !done && routineList(r, k).some(isPaused);
   const meta = done ? 'Done at ' + new Date(L[r].at).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) : `${min} min · ${n} moves`;
   return `<button class="rt ${done ? 'done' : ''}" data-act="start" data-r="${r}" id="start-${r}">
     <span class="dot" style="background:${R.color}">${r === 'morning' ? ICON.sun : ICON.moon}</span>
-    <span class="grow"><h3>${R.name}${short ? ' (physio day)' : ''}</h3><span class="muted" style="font-size:15px">${meta}</span></span>
+    <span class="grow"><h3>${R.name}${short ? ' (physio day)' : ''}</h3><span class="muted" style="font-size:15px">${meta}</span>${paused ? PAUSED_LINE : ''}</span>
     <span class="go" style="background:${R.color}">${done ? 'Done' : 'Start'}</span></button>`;
 }
 function chipRow(name, n, val, cls) {
@@ -340,7 +420,7 @@ function viewToday() {
   const k = todayKey(); const L = S.logs[k] || {}; const ci = L.checkin || {};
   const m = doneM(k), e = doneE(k), w = weekCount(), st = streak();
   const pd = postOpDay();
-  const lvlReady = Object.keys(LEVELS).filter(readyToLevel);
+  const lvlReady = Object.keys(LEVELS).filter(readyToLevel).filter(key => !(key === 'calf' && walkHurts()));
   const lm = latestMeasures();
   const testDue = !lm || (parseKey(k) - parseKey(lm.k)) / DAY >= 7;
   return `<div class="wrap">
@@ -348,19 +428,25 @@ function viewToday() {
     <h1>Day ${pd}</h1><p class="muted">Week ${Math.floor(pd / 7) + 1} after surgery · full weight, no impact</p></div>
 
     <div class="card hero anim">
-      <div class="rings">${ringSvg([{v: +m, c: 'var(--am)'}, {v: +e, c: 'var(--pm)'}, {v: w / 14, c: 'var(--wk)'}])}</div>
+      <div class="rings">${ringSvg([{v: +m, c: 'var(--am)'}, {v: +e, c: 'var(--pm)'}, {v: w / 14, c: 'var(--wk)'}, ...(calfOn() ? [{v: calfWeekCount() / 4, c: 'var(--cf)'}] : [])], 150, calfOn() ? 12 : 15)}</div>
       <div class="legend">
         <div><div class="k">Morning</div><div class="v c-am">${m ? 'Closed' : 'Open'}</div></div>
         <div><div class="k">Evening</div><div class="v c-pm">${e ? 'Closed' : 'Open'}</div></div>
         <div><div class="k">This week</div><div class="v c-wk num">${w}<span class="muted" style="font-size:15px">/14</span></div></div>
+        ${calfOn() ? `<div><div class="k">Calf this week</div><div class="v c-cf num">${calfWeekCount()}<span class="muted" style="font-size:15px">/4</span></div></div>` : ''}
       </div>
     </div>
     <div class="streak"><b class="num">${st}</b><span class="muted">${st === 1 ? 'day' : 'days'} in a row with both rings closed${st === 0 && !(m && e) ? '. Close both today to start one.' : ''}</span></div>
 
     ${routineCard('morning')}
     ${routineCard('evening')}
+    ${calfCard()}
     <div class="switch"><span><b>Physio today</b><br><span class="muted" style="font-size:14px">Evening becomes balance and legs up the wall only</span></span>
       <button class="tog" role="switch" id="physio" data-act="physio" aria-checked="${isPhysio(k)}" aria-label="Physio today"></button></div>
+    <div class="switch"><span><b>Walking hurts</b><br><span class="muted" style="font-size:14px">${walkHurts() ? 'Single-leg heel raises are paused, including lowering on the operated leg. Switch off once walking is comfortable.' : 'Off: single-leg heel raises are allowed again'}</span></span>
+      <button class="tog" role="switch" id="walkPain" data-act="walkPain" aria-checked="${walkHurts()}" aria-label="Walking hurts"></button></div>
+    <div class="switch"><span><b>Scar fully closed, no scab</b><br><span class="muted" style="font-size:14px">${scarClosed() ? 'Scar massage is in both routines' : 'Switch on to add the 2 min scar massage'}</span></span>
+      <button class="tog" role="switch" id="scarClosed" data-act="scarClosed" aria-checked="${scarClosed()}" aria-label="Scar fully closed, no scab"></button></div>
 
     ${lvlReady.map(key => `<div class="card" style="background:color-mix(in srgb,var(--good) 14%,var(--card))">
       <div class="row between"><div class="grow"><div class="eyebrow" style="color:var(--good)">Ready to level up</div><h3>${LEVELS[key].name} → Level ${S.levels[key] + 1}</h3>
@@ -389,6 +475,7 @@ function viewToday() {
         <label>Balance, no hands (s)<input type="number" inputmode="numeric" min="0" id="m-balance" value="${esc(L.measures?.balance ?? '')}" placeholder="best"></label>
         <label>Knee to wall (cm)<input type="number" inputmode="decimal" min="0" step="0.5" id="m-k2w" value="${esc(L.measures?.k2w ?? '')}" placeholder="toes to wall"></label>
       </div><button class="btn pri" data-act="saveTest" id="saveTest">Save test</button>
+      ${walkHurts() ? '<p style="font-size:13px;color:var(--warn)">Leave the calf raises empty while walking hurts.</p>' : ''}
       <p class="muted" style="font-size:13px">Knee to wall: the farthest your toes can be from the wall with the heel down and the knee still touching.</p>` : ''}
     </div>
   </div>`;
@@ -416,7 +503,7 @@ function lineChart(pts, {max, target, color, unit}) {
 
 function viewHistory() {
   const keys = sortedKeys();
-  const sessions = keys.reduce((n, k) => n + doneM(k) + doneE(k), 0);
+  const sessions = keys.reduce((n, k) => n + doneM(k) + doneE(k) + doneC(k), 0);
   const bal = keys.map(k => ({k, v: balanceBest(k)})).filter(p => p.v != null).reverse();
   const best = bal.length ? Math.max(...bal.map(p => p.v)) : 0;
   const pain = keys.map(k => ({k, v: painOf(k)})).filter(p => p.v != null).reverse();
@@ -432,7 +519,7 @@ function viewHistory() {
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const k = keyOf(d);
     const fut = k > tk;
-    cal += `<div class="cell ${k === tk ? 'today' : ''} ${fut ? 'future' : ''}" title="${fmtDate(k)}">${fut ? '' : `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke-width="6" stroke="${doneM(k) ? 'var(--am)' : 'color-mix(in srgb,var(--am) 18%,transparent)'}" stroke-dasharray="47.1 94.2" transform="rotate(-90 20 20)" stroke-linecap="round"/><circle cx="20" cy="20" r="15" fill="none" stroke-width="6" stroke="${doneE(k) ? 'var(--pm)' : 'color-mix(in srgb,var(--pm) 18%,transparent)'}" stroke-dasharray="47.1 94.2" transform="rotate(90 20 20)" stroke-linecap="round"/></svg>`}</div>`;
+    cal += `<div class="cell ${k === tk ? 'today' : ''} ${fut ? 'future' : ''}" title="${fmtDate(k)}">${fut ? '' : `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke-width="6" stroke="${doneM(k) ? 'var(--am)' : 'color-mix(in srgb,var(--am) 18%,transparent)'}" stroke-dasharray="47.1 94.2" transform="rotate(-90 20 20)" stroke-linecap="round"/><circle cx="20" cy="20" r="15" fill="none" stroke-width="6" stroke="${doneE(k) ? 'var(--pm)' : 'color-mix(in srgb,var(--pm) 18%,transparent)'}" stroke-dasharray="47.1 94.2" transform="rotate(90 20 20)" stroke-linecap="round"/></svg>${doneC(k) ? '<i class="cdot"></i>' : ''}`}</div>`;
   }
   const tgt = (lab, v, goal, unit, color) => `<div class="target"><div class="row between"><span>${lab}</span><b class="num">${v ?? '–'}${v != null ? unit : ''} <span class="muted" style="font-weight:500">/ ${goal}${unit}</span></b></div><div class="bar"><i style="width:${Math.min(100, (v || 0) / goal * 100)}%;background:${color}"></i></div></div>`;
   const dayRows = keys.slice(0, 30).map(k => {
@@ -443,12 +530,17 @@ function viewHistory() {
     if (ev && ev.bandpoint && ev.bandpoint.sets) bits.push(`Band point: ${ev.bandpoint.sets.join('/')}`);
     if (ev && ev.eversion && ev.eversion.sets) bits.push(`Eversion: ${ev.eversion.sets.join('/')}`);
     if (ev && ev.balance && ev.balance.times && ev.balance.times.length) bits.push(`Balance L${ev.balance.level}: ${ev.balance.times.map(t => t + 's').join(', ')}`);
+    const cx = L.calf && L.calf.ex;
+    if (cx) [...CALF_PHASES.flatMap(p => p.ex)].forEach(x => { const r = cx[x.id]; if (!r) return;
+      if (r.sets) bits.push(`${x.name}: ${r.sets.join('/')}${x.unit ? ' ' + x.unit : ''}`);
+      else if (r.times && r.times.length) bits.push(`${x.name}: ${r.times.map(t => t + 's').join(', ')}`);
+      else if (r.reps) bits.push(`${x.name}: ${r.reps} × ${r.hold} s`); });
     if (L.measures) bits.push(`Test: ${L.measures.calf ?? '–'} raises, ${L.measures.balance ?? '–'} s, ${L.measures.k2w ?? '–'} cm`);
     if (ci.swell != null) bits.push('Swelling ' + SWELL[ci.swell].toLowerCase());
     if (ci.wound != null) bits.push('Scar ' + WOUND[ci.wound].toLowerCase());
-    const notes = [ci.note, L.morning && L.morning.note, L.evening && L.evening.note].filter(Boolean);
+    const notes = [ci.note, L.morning && L.morning.note, L.evening && L.evening.note, L.calf && L.calf.note].filter(Boolean);
     return `<div class="day"><div class="row between"><b>${fmtDate(k)}</b><span class="row" style="gap:6px">
-      ${doneM(k) ? '<span class="tag c-am">AM</span>' : ''}${doneE(k) ? `<span class="tag c-pm">PM${L.evening.physio ? ' · physio' : ''}</span>` : ''}${painOf(k) != null ? `<span class="tag">Pain ${painOf(k)}</span>` : ''}</span></div>
+      ${doneM(k) ? '<span class="tag c-am">AM</span>' : ''}${doneE(k) ? `<span class="tag c-pm">PM${L.evening.physio ? ' · physio' : ''}</span>` : ''}${doneC(k) ? `<span class="tag c-cf">Calf${L.calf.week ? ' W' + L.calf.week : ''}</span>` : ''}${painOf(k) != null ? `<span class="tag">Pain ${painOf(k)}</span>` : ''}</span></div>
       ${bits.length ? `<div class="det">${esc(bits.join(' · '))}</div>` : ''}
       ${notes.map(n => `<div class="det" style="color:var(--fg)">“${esc(n)}”</div>`).join('')}</div>`;
   }).join('');
@@ -459,7 +551,7 @@ function viewHistory() {
       <div class="stat"><b class="num">${sessions}</b><span>Sessions</span></div>
       <div class="stat"><b class="num">${best || '–'}${best ? '<span style="font-size:15px">s</span>' : ''}</b><span>Best balance</span></div>
     </div>
-    <div class="card"><div class="row between"><h3>Last 6 weeks</h3><span class="muted" style="font-size:13px"><span class="c-am">●</span> AM <span class="c-pm">●</span> PM</span></div><div class="cal">${cal}</div></div>
+    <div class="card"><div class="row between"><h3>Last 6 weeks</h3><span class="muted" style="font-size:13px"><span class="c-am">●</span> AM <span class="c-pm">●</span> PM <span class="c-cf">●</span> Calf</span></div><div class="cal">${cal}</div></div>
     <div class="card"><h3>Targets before impact work</h3>
       ${tgt('Single-leg calf raises', lm?.m.calf != null ? +lm.m.calf : null, 15, '', 'var(--pm)')}
       ${tgt('Balance, no hands', noHands || null, 30, ' s', 'var(--wk)')}
@@ -480,10 +572,18 @@ function viewPlan() {
       <p class="muted" style="font-size:14px">Move up when every set felt easy on two evenings in a row and pain stayed at 3/10 or below. The app suggests it on the Today tab.</p>
       <div class="row" style="flex-wrap:wrap;gap:8px">${Object.keys(LEVELS).map(key => `<button class="btn sm" data-act="lvldown" data-k="${key}" id="lvldown-${key}" ${S.levels[key] <= 1 ? 'disabled style="opacity:.4"' : ''}>${LEVELS[key].name}: step back</button>`).join('')}</div>
       ${hist ? `<ul class="plain muted" style="font-size:14px">${hist}</ul>` : ''}
+      ${calfOn() ? '<p class="muted" style="font-size:14px">While the calf plan runs, the calf raises and band point are left out of the evening routine. Their levels wait where they are.</p>' : ''}
     </div>
+    <div class="card"><h3>Scar and tendons, twice a day</h3><ul class="plain">
+      <li>Tendon glides: 2 × 15, slowly</li>
+      <li>Big toe alone: 2 × 15</li>
+      <li>Scar massage: 2 min, only once the scar is fully closed with no scab</li></ul>
+      <p class="muted" style="font-size:14px">They open the morning and evening routines, except on physio evenings. Pain up to 3/10, and nothing more the next day. Otherwise skip the move that caused it.</p></div>
+    ${calfPlanCard()}
     <div class="card"><h3>Rules</h3><ul class="plain">
       <li>Nothing presses or rubs on the scar until it's fully closed. No kneeling with the top of the foot on the floor.</li>
       <li>Effort and stretch are fine. Sharp pain, or pain above 3/10 still there the next morning, means one level back.</li>
+      <li>While walking hurts, no single-leg heel raises, and no lowering on the operated leg alone.</li>
       <li>Check the foot every evening during legs up the wall. With diabetes and a numb big toe, a small injury can go unnoticed.</li>
       <li>Show this plan to your physio. They see your ankle and can change anything.</li></ul></div>
     <div class="card" style="background:color-mix(in srgb,var(--bad) 12%,var(--card))"><h3>Stop and call your team if</h3><ul class="plain">
@@ -496,6 +596,25 @@ function viewPlan() {
       <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn sm pri" data-act="export" id="export">Export log</button>
       <button class="btn sm" data-act="import" id="import">Import a backup</button></div>
       <input type="file" id="import-file" accept="application/json,.json" hidden></div>`}
+  </div>`;
+}
+
+function calfPlanCard() {
+  const on = calfOn(); const w = on ? calfWeek() : 0; const cur = on ? phaseOf(w) : -1;
+  const fmtEx = x => x.type === 'sets' ? `${x.sets} × ${x.target}${x.unit ? ' ' + x.unit : ''}` : x.type === 'stopwatch' ? `${x.attempts} × ${x.target} s` : x.type === 'holds' ? `${x.reps} × ${x.hold} s` : mmss(x.dur);
+  const stages = CALF_PHASES.map((p, i) => `<div class="stage-box ${i === cur ? 'now' : ''}"><div class="row between"><b>Weeks ${p.weeks} · ${p.name}</b>${i === cur ? '<span class="tag c-cf">Now</span>' : ''}</div>
+    <ul>${p.ex.map(x => `<li>${esc(x.name)}: ${fmtEx(x)}${isPaused(x) ? ' <span style="color:var(--warn)">· paused</span>' : ''}</li>`).join('')}</ul></div>`).join('');
+  return `<div class="card"><div class="row between"><h3>Calf plan, 6 weeks</h3>${on ? `<span class="muted" style="font-size:13px">Started ${fmtDate(S.levels.calfStart, {day: 'numeric', month: 'short'})} · week ${w}</span>` : ''}</div>
+    <p class="muted" style="font-size:14px">4 days a week, never two calf days in a row. Every session starts with 5 minutes of bike or ankle mobility and the calf stretch on the wall.</p>
+    ${stages}
+    <ul class="plain" style="font-size:14px">
+      <li>Pain up to 3/10 that's gone the next day is fine. Above that, go back a stage.</li>
+      <li>Keep stretching into pointing every day (hand or towel), as in the morning routine.</li>
+      <li>Avoid any position where the shoe rubs or presses on the wound.</li>
+      <li>Show this plan to your physio: they can adjust it to what they measured.</li></ul>
+    ${on ? `<div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="calfShift" data-d="-1" id="calf-back" ${cur <= 0 ? 'disabled style="opacity:.4"' : ''}>Go back a stage</button>
+      <button class="btn sm" data-act="calfShift" data-d="1" id="calf-fwd" ${cur >= 2 ? 'disabled style="opacity:.4"' : ''}>Move up a stage</button></div>`
+    : '<button class="btn pri" data-act="calfStart" id="calfStart-plan">Start the plan today</button>'}
   </div>`;
 }
 
@@ -520,11 +639,25 @@ document.addEventListener('click', ev => {
   if (b.dataset.tab) { S.tab = b.dataset.tab; S.animate = S.tab === 'today'; render(); window.scrollTo(0, 0); return; }
   const a = b.dataset.act; const k = todayKey();
   if (b.closest('#view')) {
-    if (a === 'start') return startRoutine(b.dataset.r);
+    if (a === 'start') {
+      if (b.dataset.r === 'calf' && calfRest(k)) return toast('Rest day for the calf: you trained it yesterday');
+      return startRoutine(b.dataset.r);
+    }
+    if (a === 'calfStart') { S.levels.calfStart = k; saveLevels(); S.animate = true; render(); toast('Calf plan started: week 1'); return; }
+    if (a === 'calfShift') {
+      // Moving the start date by 2 weeks moves the stage; never past today.
+      const d = +b.dataset.d; const s = parseKey(S.levels.calfStart); s.setDate(s.getDate() - d * 14);
+      let nk = keyOf(s); if (nk > k) nk = k;
+      S.levels.calfStart = nk; saveLevels(); render(); toast('Calf plan: weeks ' + CALF_PHASES[phaseOf(calfWeek())].weeks); return;
+    }
     if (a === 'physio') { const L = day(k); L.physio = !L.physio; saveDay(k); render(); return; }
+    if (a === 'walkPain') { S.levels.walkPain = !walkHurts(); saveLevels(); render(); return; }
+    if (a === 'scarClosed') { S.levels.scarClosed = !scarClosed(); saveLevels(); render(); return; }
     if (a === 'pain' || a === 'swell' || a === 'wound') {
       const v = +b.dataset.v; const cur = (S.logs[k] && S.logs[k].checkin || {})[a];
-      setCheckin({[a]: cur === v ? null : v}); render(); return;
+      setCheckin({[a]: cur === v ? null : v});
+      if (a === 'wound' && v === 2 && cur !== v && scarClosed()) { S.levels.scarClosed = false; saveLevels(); toast('Scar massage removed for now'); }
+      render(); return;
     }
     if (a === 'export') return exportLog();
     if (a === 'import') return $('#import-file').click();
@@ -560,7 +693,7 @@ document.addEventListener('change', async ev => {
     const j = JSON.parse(await ev.target.files[0].text());
     if (!j.logs) throw new Error();
     Object.keys(j.logs).forEach(k => { S.logs[k] = {...j.logs[k], ...(S.logs[k] || {})}; });
-    if (j.levels) S.levels = {...j.levels, ...S.levels};
+    if (j.levels) S.levels = (S.levels.history || []).length ? {...j.levels, ...S.levels} : {...S.levels, ...j.levels};
     saveLocal(); render(); toast('Backup imported');
   } catch (e) { toast('That file is not an Ankle Rings backup'); }
 });
@@ -586,8 +719,8 @@ function releaseAwake() { try { wake && wake.release(); } catch (e) {} wake = nu
 let P = null, loop = null;
 function startRoutine(r) {
   unlockAudio(); keepAwake();
-  const k = todayKey(); const R = ROUTINES[r];
-  const list = r === 'evening' && isPhysio(k) ? R.ex.filter(x => PHYSIO_IDS.includes(x.id)) : R.ex;
+  const k = todayKey();
+  const list = routineList(r, k);
   P = {r, list, i: 0, res: {}, t0: Date.now()};
   initEx(); drawPlayer();
   clearInterval(loop); loop = setInterval(tick, 100);
@@ -610,6 +743,7 @@ function drawPlayer() {
       <span class="small num">${P.i + 1}/${P.list.length}</span></div>
     <div><div class="eyebrow" style="color:${R.color}">${R.name}</div><h2 style="font-size:28px">${x.name}</h2></div>
     ${levelText(x)}
+    ${isPaused(x) ? '<div class="alert"><b>Paused while walking hurts.</b> Tap Skip. It comes back when you switch off “Walking hurts” on the Today tab.</div>' : ''}
     <p>${esc(x.how)}</p>
     ${x.tempo ? `<p><b>${esc(x.tempo)}</b></p>` : ''}
     <p class="muted"><b style="color:var(--fg)">Feel it:</b> ${esc(x.feel)}</p>
@@ -644,9 +778,9 @@ function paint() {
       big.textContent = Math.ceil(s.left); small.textContent = `Rest · then set ${s.set} of ${x.sets}`; setRing(s.left / x.rest);
       ctrl = btn('skiprest', 'Skip rest');
     } else if (s.phase === 'done') {
-      big.textContent = '✓'; small.textContent = s.logged.join(' / ') + ' reps'; setRing(1);
+      big.textContent = '✓'; small.textContent = s.logged.join(' / ') + ' ' + (x.unit || 'reps'); setRing(1);
     } else {
-      big.textContent = s.reps; small.textContent = `Set ${s.set} of ${x.sets} · reps`; setRing((s.set - 1) / x.sets);
+      big.textContent = s.reps; small.textContent = `Set ${s.set} of ${x.sets} · ${x.unit === 'm' ? 'metres' : 'reps'}`; setRing((s.set - 1) / x.sets);
       ctrl = `<div class="step"><button data-p="minus" id="p-minus" aria-label="One less">−</button><button data-p="plus" id="p-plus" aria-label="One more">+</button></div>${btn('log', 'Log set ' + s.set, true)}`;
     }
   }
@@ -765,16 +899,17 @@ function drawFinish() {
   const R = ROUTINES[P.r]; const f = P.fin;
   const n = Object.keys(P.res).length;
   const lines = P.list.map(x => { const r = P.res[x.id]; let v = 'Skipped';
-    if (r) v = r.sets ? r.sets.join(' / ') + ' reps' : r.times ? r.times.join(', ') + ' s' : r.reps != null ? `${r.reps} × ${r.hold} s` : mmss(r.sec);
+    if (r) v = r.sets ? r.sets.join(' / ') + ' ' + (x.unit || 'reps') : r.times ? r.times.join(', ') + ' s' : r.reps != null ? `${r.reps} × ${r.hold} s` : mmss(r.sec);
     return `<div class="row between"><span>${x.name}</span><b class="num" style="${r ? '' : 'color:var(--dim)'}">${v}</b></div>`; }).join('');
   $('#overlay').innerHTML = `<div class="player" style="--accent:${R.color}"><div class="pl">
     <div class="stage anim">${ringSvg([{v: 1, c: R.color}], 200, 22)}<div class="center"><div class="big" style="font-size:48px">${mmss(f.sec)}</div><div class="small">${n} of ${P.list.length} moves</div></div></div>
-    <div style="text-align:center"><div class="eyebrow" style="color:${R.color}">${P.r === 'morning' ? 'Morning ring' : 'Evening ring'}</div><h1>${n ? 'Nice work.' : 'Saved.'}</h1></div>
+    <div style="text-align:center"><div class="eyebrow" style="color:${R.color}">${P.r === 'morning' ? 'Morning ring' : P.r === 'calf' ? 'Calf plan · week ' + calfWeek() : 'Evening ring'}</div><h1>${n ? 'Nice work.' : 'Saved.'}</h1></div>
     <div class="card">${lines}</div>
     <div class="card"><div class="lbl">Pain during the session (0 to 10)</div>
       <div class="chips">${[...Array(11).keys()].map(i => `<button class="chip ${painCls(i)}" data-p="fpain" data-v="${i}" id="f-pain-${i}" aria-pressed="${f.pain === i}">${i}</button>`).join('')}</div>
       ${Object.keys(f.easy).length ? `<div class="lbl">Which ones felt easy on every set?</div><div class="chips">${Object.keys(f.easy).map(k => `<button class="chip" data-p="feasy" data-k="${k}" id="f-easy-${k}" aria-pressed="${f.easy[k]}">${LEVELS[k].name}</button>`).join('')}</div>
       <p class="muted" style="font-size:13px">Two easy evenings in a row unlocks the next level.</p>` : ''}
+      ${P.r === 'calf' ? '<p class="muted" style="font-size:13px">Up to 3/10 that\'s gone tomorrow is fine. Above that, go back a stage in the Plan tab.</p>' : ''}
       <div class="lbl">Note</div><textarea id="f-note" placeholder="Anything worth remembering">${esc(f.note || '')}</textarea></div>
     <button class="btn go-acc" data-p="save" id="p-save" style="padding:16px">Save and close ring</button>
   </div></div>`;
@@ -785,11 +920,12 @@ async function saveSession() {
   const k = todayKey(); const L = day(k); const f = P.fin; const r = P.r;
   L[r] = {at: new Date().toISOString(), sec: f.sec, physio: r === 'evening' ? isPhysio(k) : undefined, pain: f.pain, note: (f.note || '').trim() || null, ex: P.res};
   if (r === 'evening') L[r].easy = f.easy;
+  if (r === 'calf') { L[r].week = calfWeek(); L[r].stage = phaseOf(L[r].week) + 1; }
   L[r] = clone(L[r]);
   saveDay(k);
   const both = doneM(k) && doneE(k);
   S.tab = 'today'; S.animate = true; closePlayer();
-  toast(both ? 'Both rings closed today' : (r === 'morning' ? 'Morning ring closed' : 'Evening ring closed'));
+  toast(r === 'calf' ? `Calf session done · ${calfWeekCount()}/4 this week` : both ? 'Both rings closed today' : (r === 'morning' ? 'Morning ring closed' : 'Evening ring closed'));
   buzz([80, 60, 80, 60, 200]);
 }
 
